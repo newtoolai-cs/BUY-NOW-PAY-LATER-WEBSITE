@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shop & Pay Later</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --primary:#6C5CE7;--primary-dark:#5A4BD1;--primary-light:#A29BFE;
+  --accent:#00CEC9;--accent2:#FD79A8;
+  --bg:#0F0F1A;--card:#1A1A2E;--card2:#16213E;
+  --surface:#252542;--surface2:#2D2D50;
+  --text:#FFFFFF;--text2:rgba(255,255,255,.7);--text3:rgba(255,255,255,.4);
+  --green:#00E676;--orange:#FF9100;
+  --radius:16px;--radius-lg:24px;
+}
+
+html,body{
+  height:100%;overflow:hidden;background:#000;
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;touch-action:none;
+}
+
+/* ══ PHONE CONTAINER ══ */
+.phone{
+  position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;
+  margin:0 auto;overflow:hidden;background:var(--bg);
+}
+
+/* ══ SCREENS ══ */
+.screen{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  transition:transform .5s cubic-bezier(.4,0,.2,1),opacity .5s ease;
+  will-change:transform,opacity;
+}
+.screen.hidden-right{transform:translateX(100%);opacity:0;pointer-events:none}
+.screen.hidden-left{transform:translateX(-100%);opacity:0;pointer-events:none}
+.screen.active{transform:translateX(0);opacity:1;pointer-events:auto}
+
+/* ══ BACKGROUND EFFECTS ══ */
+.bg-glow{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse at 20% 0%,rgba(108,92,231,.15) 0%,transparent 50%),
+    radial-gradient(ellipse at 80% 100%,rgba(0,206,201,.1) 0%,transparent 50%);
+}
+.bg-grid{
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(108,92,231,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(108,92,231,.04) 1px,transparent 1px);
+  background-size:30px 30px;
+}
+.floating-orb{
+  position:absolute;border-radius:50%;filter:blur(60px);pointer-events:none;z-index:0;
+  animation:orbFloat 8s ease-in-out infinite alternate;
+}
+.orb1{width:200px;height:200px;background:rgba(108,92,231,.12);top:-50px;right:-50px;animation-delay:0s}
+.orb2{width:150px;height:150px;background:rgba(0,206,201,.08);bottom:100px;left:-40px;animation-delay:2s}
+.orb3{width:180px;height:180px;background:rgba(253,121,168,.06);bottom:-50px;right:-30px;animation-delay:4s}
+@keyframes orbFloat{
+  0%{transform:translate(0,0) scale(1)}
+  50%{transform:translate(20px,-20px) scale(1.1)}
+  100%{transform:translate(-10px,15px) scale(.95)}
+}
+
+/* ══ STATUS BAR ══ */
+.status-bar{
+  position:relative;z-index:10;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 24px 4px;flex-shrink:0;
+  font-size:12px;font-weight:600;color:var(--text2);
+}
+.status-time{font-weight:700;color:var(--text)}
+.status-icons{display:flex;gap:4px;align-items:center}
+.status-icons span{font-size:11px}
+
+/* ══ SCREEN 1: SHOP ══ */
+.shop-header{
+  position:relative;z-index:10;padding:16px 20px 12px;flex-shrink:0;
+}
+.shop-header h1{
+  font-size:26px;font-weight:900;color:var(--text);
+  letter-spacing:-.5px;
+}
+.shop-header h1 span{
+  background:linear-gradient(135deg,var(--primary),var(--accent));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.shop-header p{font-size:13px;color:var(--text3);margin-top:2px;font-weight:500}
+
+/* ══ PRODUCTS GRID ══ */
+.products-scroll{
+  position:relative;z-index:10;flex:1;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:4px 16px 10px;
+}
+.products-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:14px;
+}
+.product-card{
+  position:relative;
+  background:linear-gradient(145deg,var(--card),var(--card2));
+  border:1px solid rgba(108,92,231,.15);
+  border-radius:var(--radius-lg);
+  padding:20px 12px 16px;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+  transition:transform .25s,box-shadow .25s,border-color .25s,opacity .3s;
+  overflow:hidden;
+}
+.product-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:50%;
+  background:linear-gradient(180deg,rgba(108,92,231,.06),transparent);
+  pointer-events:none;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.product-card:active{cursor:grabbing}
+.product-card.dragging{
+  opacity:.4;transform:scale(.92);
+  border-color:var(--primary);
+}
+.product-card.in-cart{
+  opacity:.25;pointer-events:none;transform:scale(.9);
+  filter:grayscale(.5);
+}
+.product-emoji{font-size:52px;line-height:1;filter:drop-shadow(0 4px 12px rgba(0,0,0,.3));position:relative;z-index:1}
+.product-name{
+  font-size:14px;font-weight:700;color:var(--text);
+  text-align:center;position:relative;z-index:1;
+}
+.product-price{
+  font-size:13px;font-weight:600;color:var(--primary-light);
+  position:relative;z-index:1;
+}
+.product-card .drag-hint{
+  font-size:10px;color:var(--text3);margin-top:2px;
+  position:relative;z-index:1;
+  opacity:0;transition:opacity .3s;
+}
+.product-card:not(.in-cart):hover .drag-hint{opacity:1}
+
+/* ══ DROP ZONE / CART ══ */
+.drop-zone{
+  position:relative;z-index:10;flex-shrink:0;
+  margin:0 16px 16px;padding:18px 20px;
+  background:linear-gradient(145deg,var(--surface),var(--surface2));
+  border:2px dashed rgba(108,92,231,.25);
+  border-radius:var(--radius-lg);
+  text-align:center;
+  transition:all .35s cubic-bezier(.4,0,.2,1);
+  min-height:80px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+}
+.drop-zone.highlight{
+  border-color:var(--accent);border-style:solid;
+  background:linear-gradient(145deg,rgba(0,206,201,.08),rgba(108,92,231,.08));
+  box-shadow:0 0 30px rgba(0,206,201,.15),inset 0 0 20px rgba(0,206,201,.05);
+  transform:scale(1.02);
+}
+.drop-zone.has-items{
+  border-style:solid;border-color:rgba(108,92,231,.2);
+  align-items:stretch;
+}
+.drop-icon{font-size:28px;opacity:.6}
+.drop-text{font-size:13px;color:var(--text3);font-weight:500}
+.drop-subtext{font-size:11px;color:var(--text3);opacity:.6}
+
+.cart-items-row{
+  display:flex;gap:8px;flex-wrap:wrap;justify-content:center;
+}
+.cart-chip{
+  display:flex;align-items:center;gap:5px;
+  background:rgba(108,92,231,.12);border:1px solid rgba(108,92,231,.2);
+  border-radius:12px;padding:5px 10px;font-size:12px;color:var(--text);
+  font-weight:600;cursor:pointer;transition:all .2s;
+}
+.cart-chip:active{transform:scale(.95)}
+.cart-chip .chip-x{color:var(--accent2);font-weight:800;font-size:14px;margin-left:2px}
+.cart-summary{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-top:10px;padding-top:10px;
+  border-top:1px solid rgba(108,92,231,.1);
+}
+.cart-summary-label{font-size:12px;color:var(--text3);font-weight:500}
+.cart-summary-total{font-size:18px;font-weight:800;color:var(--accent)}
+
+/* ══ DRAG GHOST ══ */
+.drag-ghost{
+  position:fixed;z-index:99999;pointer-events:none;
+  width:110px;padding:16px 10px 12px;
+  border-radius:var(--radius-lg);
+  background:linear-gradient(145deg,var(--card),var(--card2));
+  border:2px solid var(--primary);
+  box-shadow:0 20px 60px rgba(108,92,231,.3),0 0 30px rgba(108,92,231,.15);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  opacity:0;transition:opacity .15s;
+  backdrop-filter:blur(10px);
+}
+.drag-ghost.visible{opacity:1}
+.drag-ghost .ghost-emoji{font-size:44px;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4))}
+.drag-ghost .ghost-name{font-size:11px;font-weight:700;color:var(--text)}
+
+/* ══ SCREEN 2: BNPL ══ */
+.bnpl-screen{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.bnpl-header{
+  position:relative;z-index:10;padding:12px 20px 0;flex-shrink:0;
+}
+.bnpl-back{
+  display:flex;align-items:center;gap:6px;
+  background:none;border:none;color:var(--primary-light);
+  font-family:'Inter',sans-serif;font-size:14px;font-weight:600;
+  cursor:pointer;padding:8px 0;
+}
+.bnpl-back svg{width:20px;height:20px}
+
+.bnpl-hero{
+  position:relative;z-index:10;text-align:center;
+  padding:20px 20px 16px;flex-shrink:0;
+}
+.bnpl-product-preview{
+  width:90px;height:90px;
+  background:linear-gradient(145deg,var(--surface),var(--surface2));
+  border-radius:50%;border:2px solid rgba(108,92,231,.2);
+  display:flex;align-items:center;justify-content:center;
+  margin:0 auto 14px;font-size:44px;
+  box-shadow:0 8px 30px rgba(0,0,0,.3);
+}
+.bnpl-hero h2{
+  font-size:22px;font-weight:800;color:var(--text);margin-bottom:4px;
+}
+.bnpl-hero .bnpl-price{
+  font-size:28px;font-weight:900;
+  background:linear-gradient(135deg,var(--accent),var(--primary-light));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.bnpl-hero .bnpl-subtitle{
+  font-size:13px;color:var(--text3);margin-top:6px;font-weight:500;
+}
+
+/* ══ SPLIT OPTIONS ══ */
+.split-section{
+  position:relative;z-index:10;
+  padding:0 20px 20px;flex:1;
+}
+.split-section h3{
+  font-size:14px;font-weight:700;color:var(--text2);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;
+}
+.split-options{display:flex;flex-direction:column;gap:12px}
+
+.split-option{
+  position:relative;
+  background:linear-gradient(145deg,var(--card),var(--card2));
+  border:1.5px solid rgba(108,92,231,.15);
+  border-radius:var(--radius);
+  padding:18px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+.split-option::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(108,92,231,.06),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.split-option:active{transform:scale(.98)}
+.split-option.selected{
+  border-color:var(--primary);
+  box-shadow:0 0 25px rgba(108,92,231,.2);
+}
+.split-option.selected::before{opacity:1}
+
+.split-left{display:flex;flex-direction:column;gap:2px;position:relative;z-index:1}
+.split-count{font-size:17px;font-weight:800;color:var(--text)}
+.split-detail{font-size:12px;color:var(--text3);font-weight:500}
+.split-right{position:relative;z-index:1;text-align:right}
+.split-amount{font-size:18px;font-weight:800;color:var(--primary-light)}
+.split-freq{font-size:11px;color:var(--text3);font-weight:500}
+
+.split-badge{
+  position:absolute;top:10px;right:12px;z-index:2;
+  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;
+  padding:3px 8px;border-radius:6px;
+  background:linear-gradient(135deg,var(--accent),#00B894);
+  color:#000;display:none;
+}
+.split-option.popular .split-badge{display:block}
+
+/* Check indicator */
+.split-check{
+  width:24px;height:24px;border-radius:50%;
+  border:2px solid rgba(108,92,231,.2);
+  display:flex;align-items:center;justify-content:center;
+  transition:all .3s;flex-shrink:0;margin-left:12px;
+  position:relative;z-index:1;
+}
+.split-option.selected .split-check{
+  border-color:var(--primary);background:var(--primary);
+}
+.split-check::after{
+  content:'✓';font-size:13px;font-weight:700;color:#fff;
+  opacity:0;transition:opacity .2s;
+}
+.split-option.selected .split-check::after{opacity:1}
+
+/* ══ CTA BUTTON ══ */
+.cta-container{
+  position:relative;z-index:10;padding:12px 20px 28px;flex-shrink:0;
+  transform:translateY(20px);opacity:0;
+  transition:all .4s cubic-bezier(.4,0,.2,1);
+  pointer-events:none;
+}
+.cta-container.visible{
+  transform:translateY(0);opacity:1;pointer-events:auto;
+}
+.cta-btn{
+  width:100%;padding:18px;
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  border:none;border-radius:var(--radius);
+  color:#fff;font-family:'Inter',sans-serif;
+  font-size:17px;font-weight:800;letter-spacing:.5px;
+  cursor:pointer;position:relative;overflow:hidden;
+  box-shadow:0 8px 30px rgba(108,92,231,.35);
+  transition:transform .2s,box-shadow .2s;
+}
+.cta-btn:active{transform:scale(.97);box-shadow:0 4px 20px rgba(108,92,231,.3)}
+.cta-btn::before{
+  content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);
+  animation:ctaShimmer 2.5s ease-in-out infinite;
+}
+@keyframes ctaShimmer{0%{left:-100%}100%{left:100%}}
+.cta-btn .cta-sub{
+  display:block;font-size:11px;font-weight:500;
+  opacity:.7;margin-top:3px;letter-spacing:0;
+}
+
+/* ══ SUCCESS OVERLAY ══ */
+.success-overlay{
+  position:absolute;inset:0;z-index:100;
+  background:rgba(15,15,26,.95);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  opacity:0;pointer-events:none;transition:opacity .4s;
+}
+.success-overlay.show{opacity:1;pointer-events:auto}
+.success-icon{font-size:64px;animation:successPop .5s cubic-bezier(.4,0,.2,1)}
+@keyframes successPop{0%{transform:scale(0) rotate(-45deg)}60%{transform:scale(1.2) rotate(5deg)}100%{transform:scale(1) rotate(0)}}
+.success-overlay h3{font-size:22px;font-weight:800;color:var(--text)}
+.success-overlay p{font-size:14px;color:var(--text3);text-align:center;padding:0 40px;line-height:1.5}
+
+/* ══ DROP FLASH ══ */
+.drop-flash{
+  position:fixed;inset:0;z-index:9998;pointer-events:none;
+  background:radial-gradient(circle,rgba(0,206,201,.12),transparent 70%);
+  opacity:0;transition:opacity .25s;
+}
+.drop-flash.show{opacity:1}
+
+/* Scrollbar styling */
+.products-scroll::-webkit-scrollbar{width:3px}
+.products-scroll::-webkit-scrollbar-track{background:transparent}
+.products-scroll::-webkit-scrollbar-thumb{background:rgba(108,92,231,.2);border-radius:3px}
+
+/* Safe area for iPhone notch */
+@supports(padding-bottom:env(safe-area-inset-bottom)){
+  .drop-zone{margin-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .cta-container{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <!-- Background -->
+  <div class="bg-glow"></div>
+  <div class="bg-grid"></div>
+  <div class="floating-orb orb1"></div>
+  <div class="floating-orb orb2"></div>
+  <div class="floating-orb orb3"></div>
+
+  <!-- ══════ SCREEN 1: SHOP ══════ -->
+  <div class="screen active" id="screen1">
+    <div class="status-bar">
+      <span class="status-time">9:41</span>
+      <div class="status-icons">
+        <span>&#9679;&#9679;&#9679;&#9679;&#9675;</span>
+        <span>&#128267;</span>
+      </div>
+    </div>
+
+    <div class="shop-header">
+      <h1>Choose <span>Product</span></h1>
+      <p>Drag an item into your cart below</p>
+    </div>
+
+    <div class="products-scroll">
+      <div class="products-grid" id="productsGrid">
+        <div class="product-card" data-id="car" data-price="45000" data-name="Sports Car" data-emoji="🚗">
+          <span class="product-emoji">🚗</span>
+          <span class="product-name">Sports Car</span>
+          <span class="product-price">$45,000</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+        <div class="product-card" data-id="phone" data-price="1200" data-name="Smartphone" data-emoji="📱">
+          <span class="product-emoji">📱</span>
+          <span class="product-name">Smartphone</span>
+          <span class="product-price">$1,200</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+        <div class="product-card" data-id="headphones" data-price="350" data-name="Headphones" data-emoji="🎧">
+          <span class="product-emoji">🎧</span>
+          <span class="product-name">Headphones</span>
+          <span class="product-price">$350</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+        <div class="product-card" data-id="bag" data-price="800" data-name="Designer Bag" data-emoji="👜">
+          <span class="product-emoji">👜</span>
+          <span class="product-name">Designer Bag</span>
+          <span class="product-price">$800</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+        <div class="product-card" data-id="perfume" data-price="180" data-name="Perfume" data-emoji="🧴">
+          <span class="product-emoji">🧴</span>
+          <span class="product-name">Perfume</span>
+          <span class="product-price">$180</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+        <div class="product-card" data-id="watch" data-price="2500" data-name="Luxury Watch" data-emoji="⌚">
+          <span class="product-emoji">⌚</span>
+          <span class="product-name">Luxury Watch</span>
+          <span class="product-price">$2,500</span>
+          <span class="drag-hint">Hold & drag</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drop Zone / Cart -->
+    <div class="drop-zone" id="dropZone">
+      <span class="drop-icon">🛒</span>
+      <span class="drop-text">Drop item here to buy</span>
+      <span class="drop-subtext">Drag any product into this area</span>
+    </div>
+  </div>
+
+  <!-- ══════ SCREEN 2: BNPL ══════ -->
+  <div class="screen hidden-right" id="screen2">
+    <div class="status-bar">
+      <span class="status-time">9:41</span>
+      <div class="status-icons">
+        <span>&#9679;&#9679;&#9679;&#9679;&#9675;</span>
+        <span>&#128267;</span>
+      </div>
+    </div>
+
+    <div class="bnpl-header">
+      <button class="bnpl-back" id="backBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        Back to Shop
+      </button>
+    </div>
+
+    <div class="bnpl-hero">
+      <div class="bnpl-product-preview" id="bnplEmoji"></div>
+      <h2 id="bnplName">Product</h2>
+      <div class="bnpl-price" id="bnplPrice">$0</div>
+      <div class="bnpl-subtitle">Buy Now, Pay Later</div>
+    </div>
+
+    <div class="split-section">
+      <h3>Choose your plan</h3>
+      <div class="split-options" id="splitOptions">
+        <div class="split-option" data-splits="2">
+          <div class="split-left">
+            <span class="split-count">2 Payments</span>
+            <span class="split-detail">Every 2 weeks</span>
+          </div>
+          <div class="split-right">
+            <span class="split-amount" data-calc="2"></span>
+            <span class="split-freq">/ payment</span>
+          </div>
+          <div class="split-check"></div>
+        </div>
+        <div class="split-option popular" data-splits="4">
+          <div class="split-badge">Popular</div>
+          <div class="split-left">
+            <span class="split-count">4 Payments</span>
+            <span class="split-detail">Every 2 weeks</span>
+          </div>
+          <div class="split-right">
+            <span class="split-amount" data-calc="4"></span>
+            <span class="split-freq">/ payment</span>
+          </div>
+          <div class="split-check"></div>
+        </div>
+        <div class="split-option" data-splits="6">
+          <div class="split-left">
+            <span class="split-count">6 Payments</span>
+            <span class="split-detail">Monthly</span>
+          </div>
+          <div class="split-right">
+            <span class="split-amount" data-calc="6"></span>
+            <span class="split-freq">/ payment</span>
+          </div>
+          <div class="split-check"></div>
+        </div>
+        <div class="split-option" data-splits="12">
+          <div class="split-left">
+            <span class="split-count">12 Payments</span>
+            <span class="split-detail">Monthly</span>
+          </div>
+          <div class="split-right">
+            <span class="split-amount" data-calc="12"></span>
+            <span class="split-freq">/ payment</span>
+          </div>
+          <div class="split-check"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-container" id="ctaContainer">
+      <button class="cta-btn" id="ctaBtn">
+        Buy Now, Pay Later
+        <span class="cta-sub" id="ctaSub">First payment today</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Success Overlay -->
+  <div class="success-overlay" id="successOverlay">
+    <div class="success-icon">🎉</div>
+    <h3>Order Confirmed!</h3>
+    <p id="successMsg">Your payment plan is set up. First payment is due today.</p>
+  </div>
+</div>
+
+<!-- Drag ghost -->
+<div class="drag-ghost" id="dragGhost">
+  <span class="ghost-emoji" id="ghostEmoji"></span>
+  <span class="ghost-name" id="ghostName"></span>
+</div>
+
+<!-- Drop flash -->
+<div class="drop-flash" id="dropFlash"></div>
+
+<script>
+// ══ STATE ══
+let dragging = null;
+let currentProduct = null;
+let selectedSplits = null;
+
+const screen1 = document.getElementById('screen1');
+const screen2 = document.getElementById('screen2');
+const dropZone = document.getElementById('dropZone');
+const dragGhost = document.getElementById('dragGhost');
+const ghostEmoji = document.getElementById('ghostEmoji');
+const ghostName = document.getElementById('ghostName');
+const dropFlash = document.getElementById('dropFlash');
+const ctaContainer = document.getElementById('ctaContainer');
+const successOverlay = document.getElementById('successOverlay');
+
+// ══ DRAG & DROP ══
+document.querySelectorAll('.product-card').forEach(el => {
+  el.addEventListener('touchstart', onDragStart, { passive: false });
+  el.addEventListener('mousedown', onDragStart);
+});
+
+function onDragStart(e) {
+  const card = e.target.closest('.product-card');
+  if (!card || card.classList.contains('in-cart')) return;
+  e.preventDefault();
+
+  dragging = card;
+  card.classList.add('dragging');
+
+  const touch = e.touches ? e.touches[0] : e;
+  ghostEmoji.textContent = card.dataset.emoji;
+  ghostName.textContent = card.dataset.name;
+  moveGhost(touch.clientX, touch.clientY);
+  dragGhost.classList.add('visible');
+
+  if (e.touches) {
+    document.addEventListener('touchmove', onDragMove, { passive: false });
+    document.addEventListener('touchend', onDragEnd);
+  } else {
+    document.addEventListener('mousemove', onDragMove);
+    document.addEventListener('mouseup', onDragEnd);
+  }
+}
+
+function onDragMove(e) {
+  e.preventDefault();
+  const touch = e.touches ? e.touches[0] : e;
+  moveGhost(touch.clientX, touch.clientY);
+
+  const dzRect = dropZone.getBoundingClientRect();
+  if (touch.clientY > dzRect.top - 20) {
+    dropZone.classList.add('highlight');
+  } else {
+    dropZone.classList.remove('highlight');
+  }
+}
+
+function onDragEnd(e) {
+  const touch = e.changedTouches ? e.changedTouches[0] : e;
+  const dzRect = dropZone.getBoundingClientRect();
+
+  if (dragging && touch.clientY > dzRect.top - 20) {
+    dropProduct(dragging);
+  }
+
+  if (dragging) dragging.classList.remove('dragging');
+  dragging = null;
+  dragGhost.classList.remove('visible');
+  dropZone.classList.remove('highlight');
+
+  document.removeEventListener('touchmove', onDragMove);
+  document.removeEventListener('touchend', onDragEnd);
+  document.removeEventListener('mousemove', onDragMove);
+  document.removeEventListener('mouseup', onDragEnd);
+}
+
+function moveGhost(x, y) {
+  dragGhost.style.left = (x - 55) + 'px';
+  dragGhost.style.top = (y - 60) + 'px';
+}
+
+// ══ DROP → TRANSITION ══
+function dropProduct(card) {
+  card.classList.add('in-cart');
+
+  // Flash effect
+  dropFlash.classList.add('show');
+  setTimeout(() => dropFlash.classList.remove('show'), 300);
+
+  currentProduct = {
+    id: card.dataset.id,
+    name: card.dataset.name,
+    price: parseInt(card.dataset.price),
+    emoji: card.dataset.emoji,
+  };
+
+  // Brief pause then transition to BNPL screen
+  setTimeout(() => goToScreen2(), 500);
+}
+
+// ══ SCREEN TRANSITIONS ══
+function goToScreen2() {
+  // Populate BNPL screen
+  document.getElementById('bnplEmoji').textContent = currentProduct.emoji;
+  document.getElementById('bnplName').textContent = currentProduct.name;
+  document.getElementById('bnplPrice').textContent = '$' + currentProduct.price.toLocaleString();
+
+  // Calculate split amounts
+  document.querySelectorAll('[data-calc]').forEach(el => {
+    const splits = parseInt(el.dataset.calc);
+    const amount = Math.ceil(currentProduct.price / splits);
+    el.textContent = '$' + amount.toLocaleString();
+  });
+
+  // Reset selections
+  selectedSplits = null;
+  ctaContainer.classList.remove('visible');
+  document.querySelectorAll('.split-option').forEach(o => o.classList.remove('selected'));
+
+  // Animate screens
+  screen1.classList.remove('active');
+  screen1.classList.add('hidden-left');
+  screen2.classList.remove('hidden-right');
+  screen2.classList.add('active');
+}
+
+function goToScreen1() {
+  // Un-cart the product
+  if (currentProduct) {
+    const card = document.querySelector(`.product-card[data-id="${currentProduct.id}"]`);
+    if (card) card.classList.remove('in-cart');
+    currentProduct = null;
+  }
+  selectedSplits = null;
+
+  screen2.classList.remove('active');
+  screen2.classList.add('hidden-right');
+  screen1.classList.remove('hidden-left');
+  screen1.classList.add('active');
+
+  // Hide success if visible
+  successOverlay.classList.remove('show');
+}
+
+// ══ BACK BUTTON ══
+document.getElementById('backBtn').addEventListener('click', goToScreen1);
+
+// ══ SPLIT OPTIONS ══
+document.querySelectorAll('.split-option').forEach(option => {
+  option.addEventListener('click', () => {
+    // Deselect all
+    document.querySelectorAll('.split-option').forEach(o => o.classList.remove('selected'));
+    // Select this one
+    option.classList.add('selected');
+    selectedSplits = parseInt(option.dataset.splits);
+
+    // Show CTA
+    const perPayment = Math.ceil(currentProduct.price / selectedSplits);
+    document.getElementById('ctaSub').textContent =
+      `${selectedSplits} payments of $${perPayment.toLocaleString()}`;
+    ctaContainer.classList.add('visible');
+  });
+});
+
+// ══ CTA BUTTON ══
+document.getElementById('ctaBtn').addEventListener('click', () => {
+  if (!selectedSplits || !currentProduct) return;
+
+  const perPayment = Math.ceil(currentProduct.price / selectedSplits);
+  document.getElementById('successMsg').textContent =
+    `${currentProduct.emoji} ${currentProduct.name} — ${selectedSplits} payments of $${perPayment.toLocaleString()}. First payment due today.`;
+
+  successOverlay.classList.add('show');
+
+  // Auto-reset after 3 seconds
+  setTimeout(() => {
+    goToScreen1();
+  }, 3000);
+});
+</script>
+</body>
+</html>
